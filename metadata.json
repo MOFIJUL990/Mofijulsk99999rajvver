@@ -1,0 +1,6 @@
+{
+  "name": "Rajveer Cafe",
+  "description": "Rajveer Cafe customer ordering and admin management system with shared Firebase Firestore backend, Phone OTP customer auth, Admin Email/Password + OTP auth, Cloud Functions, Security Rules, and separate Customer/Admin APK modules.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

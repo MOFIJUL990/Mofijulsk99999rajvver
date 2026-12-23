@@ -1,0 +1,40 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // Default deny
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isManagerOrOwner() {
+      return isSignedIn() && (
+        request.auth.token.role in ['OWNER', 'MANAGER'] ||
+        (request.auth.token.email == 'royalfashion.now@gmail.com' && request.auth.token.email_verified == true)
+      );
+    }
+
+    function isValidImageUpload() {
+      return request.resource != null &&
+        request.resource.size <= 5 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/(jpeg|png|webp)');
+    }
+
+    // Menu item images: publicly readable for Customer App; only Manager/Owner can upload valid images <= 5MB.
+    match /menu_items/{itemId}/{fileName} {
+      allow read: if true;
+      allow create, update: if isManagerOrOwner() && isValidImageUpload();
+      allow delete: if isManagerOrOwner();
+    }
+
+    // Cafe branding assets
+    match /cafe_branding/{fileName} {
+      allow read: if true;
+      allow create, update, delete: if isManagerOrOwner() && isValidImageUpload();
+    }
+  }
+}

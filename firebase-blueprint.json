@@ -1,0 +1,285 @@
+{
+  "entities": {
+    "Customer": {
+      "title": "Customer",
+      "description": "Registered Rajveer Cafe customer profile created after mandatory Phone SMS OTP verification. Email is profile-only (no mandatory verification).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "fullName": { "type": "string", "description": "Customer full name (2-80 chars)" },
+        "phoneE164": { "type": "string", "description": "Verified Indian mobile number in E.164 format (+91...)" },
+        "email": { "type": "string", "description": "Profile email address (verification not required)" },
+        "phoneVerified": { "type": "boolean", "description": "Must be true from Firebase Phone Auth" },
+        "fcmToken": { "type": "string", "description": "Optional FCM registration token" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["uid", "fullName", "phoneE164", "email", "phoneVerified", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authoritative admin lookup document granting privileged backend access.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "phoneE164": { "type": "string" },
+        "role": { "type": "string", "enum": ["OWNER", "MANAGER"] },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "role", "active", "createdAt"]
+    },
+    "StaffMember": {
+      "title": "StaffMember",
+      "description": "Cafe staff member with role-based permissions managed by Owner.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "fullName": { "type": "string" },
+        "email": { "type": "string" },
+        "phoneE164": { "type": "string" },
+        "role": { "type": "string", "enum": ["OWNER", "MANAGER", "STAFF"] },
+        "permissions": { "type": "array", "description": "Bounded list of permission keys" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fullName", "role", "permissions", "active", "createdAt", "updatedAt"]
+    },
+    "MenuCategory": {
+      "title": "MenuCategory",
+      "description": "Food or beverage menu category displayed in Customer App.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "sortOrder": { "type": "integer" },
+        "visible": { "type": "boolean" },
+        "iconKey": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "sortOrder", "visible", "createdAt", "updatedAt"]
+    },
+    "MenuItem": {
+      "title": "MenuItem",
+      "description": "Cafe menu item synchronized live from Admin to Customer App.",
+      "type": "object",
+      "properties": {
+        "categoryId": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "pricePaise": { "type": "integer", "description": "Unit price in paise to avoid floating-point errors" },
+        "available": { "type": "boolean" },
+        "vegetarian": { "type": "boolean" },
+        "featured": { "type": "boolean" },
+        "prepMinutes": { "type": "integer" },
+        "imageKey": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "sizeOptions": { "type": "array" },
+        "addonIds": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["categoryId", "name", "description", "pricePaise", "available", "vegetarian", "featured", "prepMinutes", "createdAt", "updatedAt"]
+    },
+    "Addon": {
+      "title": "Addon",
+      "description": "Customizable add-on option for menu items.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "pricePaise": { "type": "integer" },
+        "available": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "pricePaise", "available", "createdAt", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer dine-in or takeaway order with counter payment state.",
+      "type": "object",
+      "properties": {
+        "orderNumber": { "type": "string" },
+        "userId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "customerPhone": { "type": "string" },
+        "orderType": { "type": "string", "enum": ["DINE_IN", "TAKEAWAY"] },
+        "tableId": { "type": "string" },
+        "tableCode": { "type": "string" },
+        "tableTokenId": { "type": "string" },
+        "status": { "type": "string", "enum": ["PLACED", "ACCEPTED", "PREPARING", "READY", "COMPLETED", "REJECTED", "CANCELLED"] },
+        "paymentStatus": { "type": "string", "enum": ["UNPAID", "PAID"] },
+        "preferredCounterMethod": { "type": "string", "enum": ["CASH", "UPI"] },
+        "subtotalPaise": { "type": "integer" },
+        "discountPaise": { "type": "integer" },
+        "taxPaise": { "type": "integer" },
+        "totalPaise": { "type": "integer" },
+        "couponCode": { "type": "string" },
+        "notes": { "type": "string" },
+        "idempotencyKey": { "type": "string" },
+        "itemCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderNumber", "userId", "customerName", "orderType", "status", "paymentStatus", "subtotalPaise", "discountPaise", "taxPaise", "totalPaise", "idempotencyKey", "itemCount", "createdAt", "updatedAt"]
+    },
+    "OrderItem": {
+      "title": "OrderItem",
+      "description": "Individual line item belonging to an order with denormalized userId.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string" },
+        "userId": { "type": "string" },
+        "menuItemId": { "type": "string" },
+        "itemName": { "type": "string" },
+        "unitPricePaise": { "type": "integer" },
+        "quantity": { "type": "integer" },
+        "selectedSize": { "type": "string" },
+        "selectedAddons": { "type": "array" },
+        "customizationNote": { "type": "string" },
+        "lineTotalPaise": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderId", "userId", "menuItemId", "itemName", "unitPricePaise", "quantity", "lineTotalPaise", "createdAt"]
+    },
+    "CafeTable": {
+      "title": "CafeTable",
+      "description": "Physical cafe table with active QR token version.",
+      "type": "object",
+      "properties": {
+        "tableCode": { "type": "string" },
+        "label": { "type": "string" },
+        "capacity": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "occupied": { "type": "boolean" },
+        "currentTokenVersion": { "type": "integer" },
+        "currentTokenId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tableCode", "label", "capacity", "active", "occupied", "currentTokenVersion", "createdAt", "updatedAt"]
+    },
+    "TableToken": {
+      "title": "TableToken",
+      "description": "Expiring QR verification token linked to a cafe table.",
+      "type": "object",
+      "properties": {
+        "tableId": { "type": "string" },
+        "tableCode": { "type": "string" },
+        "tokenVersion": { "type": "integer" },
+        "signatureHash": { "type": "string" },
+        "revoked": { "type": "boolean" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tableId", "tableCode", "tokenVersion", "signatureHash", "revoked", "expiresAt", "createdByUid", "createdAt"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Immutable counter payment record keyed by orderId to prevent duplicate entries.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string" },
+        "orderNumber": { "type": "string" },
+        "amountPaise": { "type": "integer" },
+        "method": { "type": "string", "enum": ["CASH", "UPI"] },
+        "referenceNote": { "type": "string" },
+        "staffUid": { "type": "string" },
+        "staffName": { "type": "string" },
+        "recordedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderId", "orderNumber", "amountPaise", "method", "staffUid", "recordedAt"]
+    },
+    "Coupon": {
+      "title": "Coupon",
+      "description": "Promotional discount coupon configured by Admin.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string" },
+        "title": { "type": "string" },
+        "discountType": { "type": "string", "enum": ["FLAT", "PERCENT"] },
+        "discountValue": { "type": "integer" },
+        "minOrderPaise": { "type": "integer" },
+        "maxDiscountPaise": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "title", "discountType", "discountValue", "minOrderPaise", "active", "createdAt", "updatedAt"]
+    },
+    "NotificationRecord": {
+      "title": "NotificationRecord",
+      "description": "Order alert for customer or admin staff.",
+      "type": "object",
+      "properties": {
+        "recipientUid": { "type": "string" },
+        "audience": { "type": "string", "enum": ["CUSTOMER", "ADMIN"] },
+        "orderId": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recipientUid", "audience", "title", "body", "read", "createdAt"]
+    },
+    "CafeSettings": {
+      "title": "CafeSettings",
+      "description": "Global Rajveer Cafe operational, tax, and counter payment settings.",
+      "type": "object",
+      "properties": {
+        "cafeName": { "type": "string" },
+        "tagline": { "type": "string" },
+        "address": { "type": "string" },
+        "phone": { "type": "string" },
+        "supportEmail": { "type": "string" },
+        "openingHours": { "type": "string" },
+        "openForOrders": { "type": "boolean" },
+        "gstEnabled": { "type": "boolean" },
+        "gstPercent": { "type": "integer" },
+        "cashPaymentEnabled": { "type": "boolean" },
+        "upiPaymentEnabled": { "type": "boolean" },
+        "upiId": { "type": "string" },
+        "qrExpiryMinutes": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["cafeName", "openForOrders", "gstEnabled", "gstPercent", "cashPaymentEnabled", "upiPaymentEnabled", "qrExpiryMinutes", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable administrative audit trail.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string" },
+        "actorRole": { "type": "string" },
+        "action": { "type": "string" },
+        "entityType": { "type": "string" },
+        "entityId": { "type": "string" },
+        "summary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "actorRole", "action", "entityType", "entityId", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/customers/{uid}": { "schema": { "$ref": "#/entities/Customer" }, "description": "Customer profiles isolated by Firebase UID" },
+    "/admins/{uid}": { "schema": { "$ref": "#/entities/AdminRecord" }, "description": "Authoritative owner/admin records" },
+    "/staff/{uid}": { "schema": { "$ref": "#/entities/StaffMember" }, "description": "Staff accounts and RBAC permissions" },
+    "/menu_categories/{categoryId}": { "schema": { "$ref": "#/entities/MenuCategory" }, "description": "Menu categories" },
+    "/menu_items/{itemId}": { "schema": { "$ref": "#/entities/MenuItem" }, "description": "Live-synced menu items" },
+    "/addons/{addonId}": { "schema": { "$ref": "#/entities/Addon" }, "description": "Customizable add-ons" },
+    "/orders/{orderId}": { "schema": { "$ref": "#/entities/Order" }, "description": "Customer orders" },
+    "/order_items/{orderItemId}": { "schema": { "$ref": "#/entities/OrderItem" }, "description": "Order line items" },
+    "/tables/{tableId}": { "schema": { "$ref": "#/entities/CafeTable" }, "description": "Cafe dine-in tables" },
+    "/table_tokens/{tokenId}": { "schema": { "$ref": "#/entities/TableToken" }, "description": "Expiring signed QR tokens" },
+    "/payments/{orderId}": { "schema": { "$ref": "#/entities/Payment" }, "description": "Immutable counter payments keyed by orderId" },
+    "/coupons/{couponId}": { "schema": { "$ref": "#/entities/Coupon" }, "description": "Discount coupons" },
+    "/notifications/{notificationId}": { "schema": { "$ref": "#/entities/NotificationRecord" }, "description": "In-app order notifications" },
+    "/cafe_settings/{settingsId}": { "schema": { "$ref": "#/entities/CafeSettings" }, "description": "Global cafe settings" },
+    "/audit_logs/{logId}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "Append-only audit trail" }
+  }
+}
