@@ -1,3 +1,4 @@
+
 name: Rajveer Cafe Android CI & Dual APK Build
 
 on:
@@ -7,10 +8,13 @@ on:
     branches: ["main", "master"]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build-apks:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
 
     steps:
       - name: Checkout Repository
@@ -28,69 +32,130 @@ jobs:
       - name: Setup Gradle Caching
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Decode Firebase Configs from GitHub Secrets (if provided)
+      - name: Make Gradle Wrapper Executable
+        run: chmod +x ./gradlew
+
+      - name: Decode Firebase Configurations
+        env:
+          CUSTOMER_FIREBASE: ${{ secrets.CUSTOMER_GOOGLE_SERVICES_JSON_B64 }}
+          ADMIN_FIREBASE: ${{ secrets.ADMIN_GOOGLE_SERVICES_JSON_B64 }}
+        shell: bash
         run: |
-          if [ -n "${{ secrets.CUSTOMER_GOOGLE_SERVICES_JSON_B64 }}" ]; then
-            echo "${{ secrets.CUSTOMER_GOOGLE_SERVICES_JSON_B64 }}" | base64 -d > customer/google-services.json
-            echo "Installed customer/google-services.json"
+          set -euo pipefail
+
+          if [[ -n "$CUSTOMER_FIREBASE" ]]; then
+            printf '%s' "$CUSTOMER_FIREBASE" | base64 --decode > customer/google-services.json
+            jq -e '.project_info.project_id' customer/google-services.json >/dev/null
+            echo "Customer Firebase config installed."
           else
-            echo "::warning::CUSTOMER_GOOGLE_SERVICES_JSON_B64 not set; building Customer APK with MissingGoogleServicesStrategy.WARN"
+            echo "::warning::Customer Firebase config not provided."
           fi
-          if [ -n "${{ secrets.ADMIN_GOOGLE_SERVICES_JSON_B64 }}" ]; then
-            echo "${{ secrets.ADMIN_GOOGLE_SERVICES_JSON_B64 }}" | base64 -d > admin/google-services.json
-            echo "Installed admin/google-services.json"
+
+          if [[ -n "$ADMIN_FIREBASE" ]]; then
+            printf '%s' "$ADMIN_FIREBASE" | base64 --decode > admin/google-services.json
+            jq -e '.project_info.project_id' admin/google-services.json >/dev/null
+            echo "Admin Firebase config installed."
           else
-            echo "::warning::ADMIN_GOOGLE_SERVICES_JSON_B64 not set; building Admin APK with MissingGoogleServicesStrategy.WARN"
+            echo "::warning::Admin Firebase config not provided."
           fi
 
       - name: Run Unit Tests
-        run: ./gradlew :app:testDebugUnitTest --stacktrace 2>&1 | tee test-report.log
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew :app:testDebugUnitTest --stacktrace 2>&1 | tee test-report.log
 
       - name: Build Customer Debug APK
-        run: ./gradlew :customer:assembleDebug --stacktrace 2>&1 | tee customer-build.log
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew :customer:assembleDebug --stacktrace 2>&1 | tee customer-build.log
 
       - name: Build Admin Debug APK
-        run: ./gradlew :admin:assembleDebug --stacktrace 2>&1 | tee admin-build.log
-
-      - name: Rename Debug APKs
+        shell: bash
         run: |
-          mkdir -p artifacts
-          cp customer/build/outputs/apk/debug/customer-debug.apk artifacts/Rajveer-Cafe-Customer.apk
-          cp admin/build/outputs/apk/debug/admin-debug.apk artifacts/Rajveer-Cafe-Admin.apk
+          set -o pipefail
+          ./gradlew :admin:assembleDebug --stacktrace 2>&1 | tee admin-build.log
 
-      - name: Build Signed Release APKs (when signing secrets are configured)
-        if: ${{ secrets.KEYSTORE_BASE64 != '' && secrets.STORE_PASSWORD != '' && secrets.KEY_ALIAS != '' && secrets.KEY_PASSWORD != '' }}
+      - name: Prepare Debug APK Artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+
+          CUSTOMER_APK=$(find customer/build/outputs/apk/debug -name '*.apk' -type f | head -n 1)
+          ADMIN_APK=$(find admin/build/outputs/apk/debug -name '*.apk' -type f | head -n 1)
+
+          test -n "$CUSTOMER_APK"
+          test -n "$ADMIN_APK"
+
+          cp "$CUSTOMER_APK" artifacts/Rajveer-Cafe-Customer.apk
+          cp "$ADMIN_APK" artifacts/Rajveer-Cafe-Admin.apk
+
+      - name: Build Signed Release APKs
         env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        shell: bash
         run: |
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > release-upload.jks
-          ./gradlew :customer:assembleRelease :admin:assembleRelease \
-            -Pandroid.injected.signing.store.file="$PWD/release-upload.jks" \
-            -Pandroid.injected.signing.store.password="$STORE_PASSWORD" \
-            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
-            -Pandroid.injected.signing.key.password="$KEY_PASSWORD" \
-            --stacktrace 2>&1 | tee release-build.log
-          cp customer/build/outputs/apk/release/customer-release.apk artifacts/Rajveer-Cafe-Customer-Release.apk || true
-          cp admin/build/outputs/apk/release/admin-release.apk artifacts/Rajveer-Cafe-Admin-Release.apk || true
-          rm -f release-upload.jks
+          set -euo pipefail
 
-      - name: Upload Rajveer Cafe Customer APK
+          if [[ -n "$KEYSTORE_BASE64" &&
+                -n "$STORE_PASSWORD" &&
+                -n "$KEY_ALIAS" &&
+                -n "$KEY_PASSWORD" ]]; then
+
+            trap 'rm -f release-upload.jks' EXIT
+
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > release-upload.jks
+
+            test -s release-upload.jks
+
+            set -o pipefail
+            ./gradlew :customer:assembleRelease :admin:assembleRelease \
+              -Pandroid.injected.signing.store.file="$PWD/release-upload.jks" \
+              -Pandroid.injected.signing.store.password="$STORE_PASSWORD" \
+              -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+              -Pandroid.injected.signing.key.password="$KEY_PASSWORD" \
+              --stacktrace 2>&1 | tee release-build.log
+
+            CUSTOMER_RELEASE=$(find customer/build/outputs/apk/release -name '*.apk' -type f | head -n 1)
+            ADMIN_RELEASE=$(find admin/build/outputs/apk/release -name '*.apk' -type f | head -n 1)
+
+            test -n "$CUSTOMER_RELEASE"
+            test -n "$ADMIN_RELEASE"
+
+            cp "$CUSTOMER_RELEASE" artifacts/Rajveer-Cafe-Customer-Release.apk
+            cp "$ADMIN_RELEASE" artifacts/Rajveer-Cafe-Admin-Release.apk
+
+          else
+            echo "Signing secrets unavailable. Skipping signed Release APKs."
+            echo "::notice::Debug APKs are still available."
+          fi
+
+      - name: Upload Customer APK
         uses: actions/upload-artifact@v4
         with:
           name: Rajveer-Cafe-Customer-APK
           path: artifacts/Rajveer-Cafe-Customer*.apk
+          if-no-files-found: error
+          retention-days: 14
 
-      - name: Upload Rajveer Cafe Admin APK
+      - name: Upload Admin APK
         uses: actions/upload-artifact@v4
         with:
           name: Rajveer-Cafe-Admin-APK
           path: artifacts/Rajveer-Cafe-Admin*.apk
+          if-no-files-found: error
+          retention-days: 14
 
-      - name: Preserve Build & Test Logs
+      - name: Preserve Build and Test Logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: rajveer-cafe-build-logs
           path: "*.log"
+          if-no-files-found: warn
+          retention-days: 14
